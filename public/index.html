@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IPL Auction Pro | Arena</title>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+</head>
+<body>
+    <audio id="bgMusic" loop>
+        <source src="intense-music.mp3" type="audio/mpeg">
+    </audio>
+
+    <div class="container">
+        <header class="header">
+            <div class="logo-area">
+                <h1>AUCTION <span>PRO</span></h1>
+            </div>
+            <p>Elite Strategy Arena</p>
+            <button id="muteBtn" class="mute-toggle" onclick="toggleMute()">🔊</button>
+        </header>
+
+        <!-- Horizontally Aligned Lobby -->
+        <div id="lobbyScreen" class="lobby-grid">
+            <div class="glass-card lobby-card">
+                <div class="card-icon">🏟️</div>
+                <h3>Establish Hub</h3>
+                <p>Host a private session and invite franchises.</p>
+                <button class="btn btn-gold w-full" onclick="showCreateRoom()">Launch Room</button>
+            </div>
+            <div class="glass-card lobby-card">
+                <div class="card-icon">🔑</div>
+                <h3>Join Existing Arena</h3>
+                <p>Enter a code to join the high-stakes bidding room.</p>
+                <button class="btn btn-primary w-full" onclick="showJoinModal()">Enter Code</button>
+            </div>
+        </div>
+
+        <!-- Modals -->
+        <div id="createRoomModal" class="modal hidden">
+            <div class="modal-content glass-card">
+                <h3 class="modal-title">New Arena Setup</h3>
+                <div class="form-group">
+                    <label>Franchise Name</label>
+                    <input type="text" id="createTeamName" placeholder="e.g. Mumbai Mavericks">
+                </div>
+                <div class="form-group">
+                    <label>Auction Pace (Seconds per player)</label>
+                    <div class="radio-group">
+                        <label class="radio-item"><input type="radio" name="auctionTimer" value="15"> 15s Blitz</label>
+                        <label class="radio-item"><input type="radio" name="auctionTimer" value="30" checked> 30s Pro</label>
+                        <label class="radio-item"><input type="radio" name="auctionTimer" value="45"> 45s Classic</label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-gold" onclick="createRoom()">Create Hub</button>
+                    <button class="btn btn-outline" onclick="hideModals()">Cancel</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="joinRoomModal" class="modal hidden">
+            <div class="modal-content glass-card">
+                <h3 class="modal-title">Enter Arena</h3>
+                <div class="form-group">
+                    <label>Arena Code</label>
+                    <input type="text" id="roomCodeInput" placeholder="6-Digit Code" maxlength="6" style="text-transform: uppercase;">
+                </div>
+                <div class="form-group">
+                    <label>Franchise Name</label>
+                    <input type="text" id="joinTeamName" placeholder="Your Franchise Name">
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-primary" onclick="joinRoom()">Join Hub</button>
+                    <button class="btn btn-outline" onclick="hideModals()">Cancel</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Game Screen -->
+        <div id="gameScreen" class="hidden">
+            <div class="game-layout">
+                <main class="auction-column">
+                    <section id="currentAuction" class="hidden glass-card active-auction">
+                        <div id="roundLabel" class="round-badge">MARQUEE ROUND</div>
+                        <div id="gavelStatus" class="gavel-status">WAITING...</div>
+                        <div class="timer-ring" id="timerRing">
+                            <div id="countdown" class="countdown">--</div>
+                        </div>
+                        <div class="player-spotlight">
+                            <div id="currentPlayerInfo"></div>
+                            <div class="price-display">
+                                <span class="lbl">Highest Bid</span>
+                                <div id="currentBid" class="price-value">₹0.00 Cr</div>
+                                <div id="bidderStatus" class="bidder-status"></div>
+                            </div>
+                        </div>
+                        <div class="bid-controls">
+                            <!-- Amount buttons aligned horizontally -->
+                            <div class="increment-buttons" id="bidButtons" style="display: flex; gap: 1rem; width: 100%; justify-content: center;">
+                                <button class="btn btn-bid" onclick="placeIncrementalBid(0.25)">+₹25 L</button>
+                                <button class="btn btn-bid" onclick="placeIncrementalBid(0.50)">+₹50 L</button>
+                                <button class="btn btn-bid" onclick="placeIncrementalBid(1.00)">+₹1.0 Cr</button>
+                            </div>
+                            <div id="waitMessage" class="hidden wait-msg">You are currently the high bidder.</div>
+                        </div>
+                    </section>
+
+                    <div class="collapsible-header" onclick="toggleRegistry()">
+                        <h3>PLAYER REGISTRY (<span id="playersLeft">--</span> LEFT)</h3>
+                        <span id="collapseIcon" class="collapse-icon">▼</span>
+                    </div>
+                    <div id="registryContent" class="registry-content">
+                        <div class="players-grid" id="availablePlayers"></div>
+                    </div>
+                </main>
+
+                <aside class="info-column">
+                    <div class="glass-card room-meta">
+                        <span class="lbl">ARENA CODE</span>
+                        <div class="code-box">
+                            <strong id="shareCode">------</strong>
+                            <button class="copy-btn" onclick="copyRoomCode()">📋 Copy</button>
+                        </div>
+                        <button class="btn btn-success" id="startBtn" onclick="startAuction()" disabled>🚀 Start Auction</button>
+                    </div>
+
+                    <div class="glass-card standings-card">
+                        <h3>ACTIVE FRANCHISES</h3>
+                        <div id="teamsStandings"></div>
+                    </div>
+
+                    <div class="glass-card my-card">
+                        <h4 id="myFranchiseName" style="color:var(--accent-gold); margin-bottom: 0.5rem;">My Team</h4>
+                        <div class="mini-stats">
+                            <div><span class="lbl">Purse</span><div id="budgetLeft" class="val positive">₹100 Cr</div></div>
+                            <div style="text-align: right;"><span class="lbl">Signed</span><div id="myTeamCount" class="val">0</div></div>
+                        </div>
+                    </div>
+                    <button class="btn btn-outline btn-sm" onclick="leaveRoom()">🚪 Exit Arena</button>
+                </aside>
+            </div>
+        </div>
+    </div>
+    <script src="script.js"></script>
+</body>
+</html>
